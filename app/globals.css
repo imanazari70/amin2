@@ -1,0 +1,100 @@
+:root {
+  --paper: #f6f7f5; --surface: #ffffff; --ink: #1e2b30; --slate: #5e6d73;
+  --line: #d9dfdc; --falu: #9a2e22; --falu-ink: #fff7f3; --moss: #4e6b52; --amber: #a86a12;
+  --r-sm: 4px; --r-lg: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --paper: #14191b; --surface: #1c2326; --ink: #e8ecea; --slate: #9aa8ad; --line: #2e383b; --falu: #b8402f; --moss: #7fa384; --amber: #d89a3c; }
+}
+* { box-sizing: border-box; }
+html { color-scheme: light dark; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.65 var(--f-text), Georgia, serif; }
+h1, h2, h3, .logo, button, label, legend, .big { font-family: var(--f-display), system-ui, sans-serif; }
+h1 { font-size: clamp(2.2rem, 6vw, 4rem); line-height: 1.02; letter-spacing: -0.03em; margin: 0 0 .5rem; font-weight: 700; }
+h2 { font-size: 1.35rem; line-height: 1.2; margin: 0 0 .75rem; letter-spacing: -0.01em; }
+a { color: inherit; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--falu); outline-offset: 2px; }
+.muted { color: var(--slate); }
+.skip { position: absolute; left: -999px; } .skip:focus { left: 1rem; top: 1rem; background: var(--surface); padding: .5rem; }
+
+header.site, footer.site, main { max-width: 68rem; margin: 0 auto; padding-inline: 1.25rem; }
+header.site { display: flex; justify-content: space-between; align-items: center; padding-block: 1.1rem; }
+header.site nav { display: flex; gap: 1.25rem; font-family: var(--f-display), sans-serif; font-size: .95rem; }
+.logo { font-weight: 800; text-decoration: none; font-size: 1.15rem; color: var(--falu); }
+footer.site { padding-block: 3rem; color: var(--slate); font-size: .9rem; border-top: 1px solid var(--line); margin-top: 4rem; }
+
+.hero { padding-block: clamp(2rem, 8vw, 5rem) 2rem; }
+.hero .lead, .report .lead { max-width: 40rem; font-size: 1.2rem; color: var(--slate); margin: 0 0 2rem; }
+
+/* Adressformuläret: den röda väggen */
+.addr { background: var(--falu); color: var(--falu-ink); padding: clamp(1.25rem, 4vw, 2.25rem); border-radius: var(--r-lg); }
+.addr > label { display: block; font-weight: 600; margin-bottom: .6rem; }
+.addr__row { display: flex; gap: .6rem; flex-wrap: wrap; }
+.addr input { flex: 1 1 20rem; font: inherit; font-size: 1.15rem; padding: .9rem 1rem; border: 0; border-radius: var(--r-sm); background: #fff; color: #1e2b30; }
+.addr button[type=submit], .paid button[type=submit] { font-size: 1rem; font-weight: 700; padding: .9rem 1.4rem; border: 0; border-radius: var(--r-sm); cursor: pointer; background: var(--ink); color: var(--paper); }
+.addr__ex { margin: 1rem 0 0; font-size: .95rem; display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.chip { font: inherit; font-size: .9rem; background: transparent; color: inherit; border: 1px solid color-mix(in srgb, var(--falu-ink) 50%, transparent); border-radius: 99px; padding: .2rem .75rem; cursor: pointer; }
+.err { color: #ffd9cf; font-weight: 600; margin: .6rem 0 0; }
+.paid .err { color: var(--falu); }
+
+.steps, .checks, .faq { padding-block: 3rem 0; }
+.steps ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1.5rem; padding-left: 1.2rem; margin: 0; }
+.checks ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); border-top: 1px solid var(--line); }
+.checks li { padding: 1rem 1rem 1rem 0; border-bottom: 1px solid var(--line); display: grid; }
+.checks li span { color: var(--slate); }
+.faq details { border-bottom: 1px solid var(--line); padding: .9rem 0; max-width: 46rem; }
+.faq summary { cursor: pointer; font-family: var(--f-display), sans-serif; font-weight: 600; }
+
+/* Rapport */
+.report { padding-top: 1.5rem; }
+.crumbs { font-size: .9rem; color: var(--slate); margin-bottom: 1rem; }
+.geo { font-size: .9rem; margin: -1rem 0 1.5rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: var(--r-sm); padding: 1.25rem; min-height: 11rem; }
+.card--wide { grid-column: 1 / -1; }
+.card--ok { border-left-color: var(--moss); } .card--warn { border-left-color: var(--amber); }
+.card:not(.card--loading) { animation: in .35s ease-out; }
+.card__head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.card__note { font-size: .85rem; color: var(--slate); }
+.big { font-size: 2rem; font-weight: 700; margin: 0 0 .5rem; letter-spacing: -0.02em; }
+.big span { font-size: 1rem; font-weight: 400; color: var(--slate); }
+.source { font-size: .85rem; color: var(--slate); margin: .75rem 0 0; }
+.places, .bars, .events { list-style: none; padding: 0; margin: 0; }
+.places li, .bars li { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-bottom: 1px dashed var(--line); }
+.dist { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--slate); }
+.bars li { display: grid; grid-template-columns: 11rem 1fr 2rem; align-items: center; }
+.bar { height: .5rem; width: var(--w); background: var(--falu); border-radius: 2px; }
+.events { margin-top: 1rem; font-size: .95rem; } .events li { padding: .35rem 0; }
+.events time { font-variant-numeric: tabular-nums; color: var(--slate); margin-right: .4rem; }
+.tag { font-style: normal; font-size: .8rem; background: var(--falu); color: var(--falu-ink); padding: 0 .4rem; border-radius: 2px; margin-left: .4rem; }
+.stats { display: flex; gap: 2rem; margin: 0; } .stats dt { color: var(--slate); font-size: .9rem; } .stats dd { margin: 0; font-weight: 700; font-size: 1.2rem; }
+
+.sk { background: linear-gradient(90deg, var(--line) 25%, color-mix(in srgb, var(--line) 50%, var(--surface)) 50%, var(--line) 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite linear; border-radius: 3px; }
+.sk--line { height: .9rem; margin: .8rem 0; }
+.card--loading h2 { color: var(--slate); }
+
+.paid { margin-top: 3rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 2rem; padding: clamp(1.25rem, 4vw, 2.5rem); border: 2px solid var(--falu); border-radius: var(--r-lg); background: var(--surface); }
+.price strong { font-family: var(--f-display), sans-serif; font-size: 2.4rem; color: var(--falu); display: block; }
+.paid__form { display: grid; gap: .9rem; }
+.paid__form fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: .5rem; }
+.paid__form legend { font-weight: 600; margin-bottom: .5rem; }
+.paid__form > label { display: grid; gap: .3rem; font-size: .95rem; }
+.paid__form input[type=email], .paid__form input[type=tel], .paid__form input[type=url] { font: inherit; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--paper); color: var(--ink); }
+.check { display: flex; gap: .6rem; align-items: flex-start; font-family: var(--f-text), serif; }
+.check input { accent-color: var(--falu); margin-top: .35rem; } .check small { display: block; color: var(--slate); }
+.paid button[type=submit] { background: var(--falu); color: var(--falu-ink); }
+.paid button:disabled { opacity: .6; cursor: wait; }
+
+@keyframes shimmer { to { background-position: -200% 0; } }
+@keyframes in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sk, .card { animation: none !important; } }
+@media (max-width: 34rem) { .bars li { grid-template-columns: 1fr 4rem 2rem; } }
+
+/* Områdesöversikt, karta, priser */
+.score { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; padding: 0; margin: 0 0 1rem; }
+.score li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: .75rem 1rem; display: grid; gap: .15rem; }
+.score__dots { color: var(--falu); letter-spacing: .15em; font-size: .9rem; } .score__dots i { font-style: normal; color: var(--line); }
+.mapframe { width: 100%; height: 18rem; border: 0; border-radius: var(--r-sm); }
+.pricerow + .pricerow { border-top: 1px dashed var(--line); margin-top: 1rem; padding-top: 1rem; }
+.pricerow h3 { font-size: 1rem; margin: 0 0 .25rem; color: var(--slate); font-weight: 600; }
+.stats dd.pos { color: var(--moss); } .stats dd.neg { color: var(--falu); }
