@@ -1,6 +1,11 @@
 import { Card, CardError } from "./Card";
-import { walkMin, type Geo, type Place } from "@/lib/geo";
+import { type Geo, type Place } from "@/lib/geo";
 import { getCrime, getDaily, getHealthcare, getPrices, getRadon, getSchools, getScores, getTransport } from "@/lib/data";
+import { getDemographics } from "@/lib/scb";
+import { getCrimeStatistics } from "@/lib/crime-stats";
+import { getSchoolRegistry } from "@/lib/schools";
+import { getFlood, getGeology, getLandslide } from "@/lib/environment";
+import { getSLDepartures } from "@/lib/sl";
 
 const fmt = new Intl.NumberFormat("sv-SE");
 const dist = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
@@ -11,8 +16,8 @@ function PlaceList({ items, empty }: { items: Place[]; empty: string }) {
     <ul className="places">
       {items.map((p) => (
         <li key={p.kind + p.name}>
-          <span><strong>{p.name}</strong> <span className="muted">{p.kind}</span></span>
-          <span className="dist">{dist(p.distance)} · {walkMin(p.distance)} min till fots</span>
+          <span><strong>{p.name}</strong> <span className="muted">{p.kind}</span>{p.schoolUnitCode && <small className="source">Skolverket: {p.schoolUnitCode}{p.grades?.length ? ` · årskurs ${p.grades.join(", ")}` : ""}</small>}</span>
+          <span className="dist">{dist(p.distance)}{p.distanceType === "walking" ? ` gångväg · ${p.walkingMinutes} min` : " fågelväg"}</span>
         </li>
       ))}
     </ul>
@@ -22,8 +27,22 @@ function PlaceList({ items, empty }: { items: Place[]; empty: string }) {
 export async function TransportSection({ geo }: { geo: Geo }) {
   try {
     const items = await getTransport(geo);
-    return <Card title="Kollektivtrafik" note="inom 800 m"><PlaceList items={items} empty="Inga hållplatser hittades inom 800 m." /></Card>;
+    return <Card title="Kollektivtrafik" note="sökning inom 800 m fågelväg"><PlaceList items={items} empty="Inga hållplatser hittades inom 800 m." /><p className="source">Källa: {items[0]?.source ?? "OpenStreetMap"}. Gångväg beräknas i vägnätet när routning är tillgänglig. Tidtabeller och avgångar ingår inte.</p></Card>;
   } catch { return <CardError title="Kollektivtrafik" />; }
+}
+
+export async function SLSection({ geo }: { geo: Geo }) {
+  try {
+    const result = await getSLDepartures(geo);
+    if (!result) return null;
+    return <Card title="SL: kommande avgångar" note="Stockholms län · utan API-nyckel">
+      <p>{result.sites[0] ? `Närmaste hållplatsgrupp: ${result.sites[0].name} · ${dist(result.sites[0].distance)} fågelväg.` : "Ingen SL-hållplats hittades inom 1,5 km."}</p>
+      {!result.departuresAvailable && result.sites.length > 0 && <p className="muted">Avgångar kunde inte hämtas just nu.</p>}
+      {result.departuresAvailable && !result.departures.length && <p className="muted">Inga avgångar rapporterade de närmaste 30 minuterna.</p>}
+      <ul className="events">{result.departures.map((departure, index) => <li key={index}><strong>{departure.line.designation}</strong> {departure.destination} · {departure.state === "CANCELLED" ? "Inställd" : departure.display}{departure.deviations?.map((deviation) => deviation.message).join(" · ") && <span className="muted"> · {departure.deviations?.map((deviation) => deviation.message).join(" · ")}</span>}</li>)}</ul>
+      <p className="source">Källa: <a href={result.source}>SL Transport</a>. Kontrollerat {new Date(result.checkedAt).toLocaleTimeString("sv-SE", { timeZone: "Europe/Stockholm" })} svensk tid. Upp till 30 sekunders cache. Visar närmaste hållplatsgrupp.</p>
+    </Card>;
+  } catch { return /stockholm/i.test(geo.county ?? geo.city ?? "") ? <CardError title="SL: kommande avgångar" /> : null; }
 }
 
 export async function HealthSection({ geo }: { geo: Geo }) {
@@ -62,7 +81,7 @@ export async function CrimeSection({ geo }: { geo: Geo }) {
 export async function SchoolSection({ geo }: { geo: Geo }) {
   try {
     const items = await getSchools(geo);
-    return <Card title="Skolor och förskolor" note="skola 1,5 km · förskola 1 km"><PlaceList items={items} empty="Inga skolor eller förskolor hittades i närheten." /><p className="source">Källa: OpenStreetMap. Betyg och meritvärden finns hos Skolverket (SIRIS).</p></Card>;
+    return <Card title="Skolor och förskolor" note="sökradie: skola 1,5 km · förskola 1 km"><PlaceList items={items} empty="Inga skolor eller förskolor hittades i närheten." /><p className="source">Platser: OpenStreetMap. Matchade skolor kompletteras med Skolverkets officiella register. Förskolor och omatchade skolor är inte verifierade mot registret.</p></Card>;
   } catch { return <CardError title="Skolor och förskolor" />; }
 }
 
@@ -140,4 +159,54 @@ export async function PriceSection({ geo }: { geo: Geo }) {
       <p className="source">Medelpris på sålda objekt (inte kr/m²), på kommun- respektive länsnivå. Priser per kvm i ditt kvarter: <a href={`https://www.booli.se/sok/slutpriser?q=${q}`} target="_blank" rel="noopener">Booli</a>.</p>
     </Card>
   );
+}
+
+export async function DemographicsSection({ geo }: { geo: Geo }) {
+  try {
+    const data = await getDemographics(geo);
+    return <Card title="Befolkning och inkomst" note={data.region.name}>
+      <p className="big">{data.residents === null ? "Uppgift saknas" : fmt.format(data.residents)} <span>invånare {data.populationYear}</span></p>
+      <dl className="facts">
+        {data.ages.map((age) => <div key={age.label}><dt>{age.label}</dt><dd>{fmt.format(age.count)} invånare</dd></div>)}
+        <div><dt>Median årsinkomst {data.incomeYear}</dt><dd>{data.medianIncome === null ? "Uppgift saknas" : `${fmt.format(data.medianIncome)} tkr`}</dd></div>
+        <div><dt>Medel årsinkomst {data.incomeYear}</dt><dd>{data.meanIncome === null ? "Uppgift saknas" : `${fmt.format(data.meanIncome)} tkr`}</dd></div>
+      </dl>
+      <p className="source">Källa: <a href={data.populationSource} target="_blank" rel="noopener">SCB befolkning</a> och <a href={data.incomeSource} target="_blank" rel="noopener">inkomster</a>. Kommunnivå. Årsinkomst före skatt, 20+ år, boende i Sverige hela året. Åldersgrupper summeras från SCB:s åldersklasser; skyddade uppgifter kan ge avrundningsskillnader.</p>
+    </Card>;
+  } catch { return <CardError title="Befolkning och inkomst" />; }
+}
+
+export async function CrimeStatisticsSection({ geo }: { geo: Geo }) {
+  try {
+    const data = await getCrimeStatistics(geo);
+    return <Card title="Anmälda brott – årsstatistik" note={data.region.name}>
+      <dl className="facts">{data.rows.map((row) => <div key={row.code}><dt>{row.label} {row.latest?.year}</dt><dd>{row.latest ? fmt.format(Math.round(row.latest.value)) : "Uppgift saknas"}</dd></div>)}</dl>
+      <p className="source">Antal per 100 000 invånare. Källa: <a href="https://www.kolada.se" target="_blank" rel="noopener">Brå och SCB via Kolada</a>. Kommunnivå, inte risk för en viss bostad. Anmälda brott omfattar inte all faktisk brottslighet.</p>
+    </Card>;
+  } catch { return <CardError title="Anmälda brott – årsstatistik" />; }
+}
+
+export async function SchoolRegistrySection({ geo }: { geo: Geo }) {
+  try {
+    const data = await getSchoolRegistry(geo);
+    return <Card title="Skolverkets skolenhetsregister" note={data.region.name}>
+      <p className="big">{data.schools.length} <span>aktiva skolenheter i kommunen</span></p>
+      <p>Skolorna i närhetslistan matchas mot det officiella registret. Registret omfattar olika skolformer, inte bara grundskolor.</p>
+      <details><summary>Visa skolor i kommunen</summary><ul>{data.schools.slice().sort((first, second) => first.name.localeCompare(second.name, "sv")).map((school) => <li key={school.schoolUnitCode}><a href={`https://api.skolverket.se/skolenhetsregistret/v2/school-units/${school.schoolUnitCode}`} target="_blank" rel="noopener">{school.name}</a></li>)}</ul></details>
+      <p className="source">Källa: <a href={data.source} target="_blank" rel="noopener">Skolverkets API v2</a>. Skolenhetsantal är inte ett kvalitetsbetyg.</p>
+    </Card>;
+  } catch { return <CardError title="Skolverkets skolenhetsregister" />; }
+}
+
+export async function EnvironmentSection({ geo }: { geo: Geo }) {
+  const [geology, flood, landslide] = await Promise.allSettled([getGeology(geo), getFlood(geo), getLandslide(geo)]);
+  return <Card title="Mark, skred och översvämning" note="officiella kartunderlag" wide>
+    <dl className="facts">
+      <div><dt>Berggrund vid adressen (SGU)</dt><dd>{geology.status === "fulfilled" ? geology.value.bedrock ?? "Ingen täckande geologisk yta hittades" : "Källan kunde inte hämtas"}</dd></div>
+      <div><dt>Översvämning (MSB/MCF)</dt><dd>{flood.status === "fulfilled" ? flood.value.status === "hit" ? `Träff i ${flood.value.hits.length} scenariolager: ${flood.value.hits.map((hit) => hit.layer).join(", ")}` : flood.value.checkedLayers ? `Ingen träff i ${flood.value.checkedLayers} kontrollerade scenariolager. Risknivån är inte fastställd.` : "Adressen ligger utanför de kontrollerade karteringsområdena. Risknivån är okänd." : "Källan kunde inte hämtas"}</dd></div>
+      <div><dt>Skred (SGI)</dt><dd>{landslide.status === "fulfilled" ? landslide.value.status === "hit" ? "Adressen har träff i SGI:s skredriskkartering. Klass och underlag finns i rapportens nedladdning och hos SGI." : "Ingen träff i de kontrollerade regionala lagren. Skredrisken är okänd." : "Källan kunde inte hämtas"}</dd></div>
+    </dl>
+    <p className="source">SGI-kontrollen omfattar Göta älv, Säveån, Norsälven och Ångermanälven. Kartorna har begränsad täckning och olika scenarier. Ingen träff eller saknad data innebär inte att marken är säker. Radonhalter i bostaden kräver mätning; en berggrundskarta är ingen officiell radonriskkarta.</p>
+    <p className="source"><a href="https://gis.sgi.se/skredriskkarteringar/" target="_blank" rel="noopener">SGI:s skredkartor</a> · <a href="https://gisapp.msb.se/Apps/oversvamningsportal/" target="_blank" rel="noopener">Översvämningsportalen</a></p>
+  </Card>;
 }

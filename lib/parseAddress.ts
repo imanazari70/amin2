@@ -30,9 +30,8 @@ function build(p: Omit<ParsedAddress, "queries" | "label">): ParsedAddress {
   const city = municipalityToCity(p.municipality);
   const firstArea = p.area?.split(/[\/,-]/)[0]?.trim();
   const queries = [
-    [streetNo, city, "Sverige"],
-    [streetNo, firstArea, "Sverige"],
-    [streetNo, "Sverige"],
+    [streetNo, firstArea, city, "Sverige"],
+    [streetNo, city ?? firstArea, "Sverige"],
   ]
     .map((q) => q.filter(Boolean).join(", "))
     .filter((q, i, a) => q && a.indexOf(q) === i);

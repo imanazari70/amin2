@@ -1,5 +1,9 @@
 import { cache } from "react";
-import { type Geo, type Place, overpass, toPlaces, distanceM } from "./geo";
+import { type Geo, type Place, overpass, toPlaces, distanceM, walkingDistances } from "./geo";
+import { sourceJSON } from "./source";
+import { enrichSchools } from "./schools";
+import { getGtfsStops } from "./gtfs";
+import { getGeology } from "./environment";
 
 const DAY = 60 * 60 * 24;
 type Tags = Record<string, string>;
@@ -35,19 +39,19 @@ async function places(g: Geo, group: Group, limit = 8): Promise<Place[]> {
   const els = await getNearby(g);
   const all = toPlaces(g, els, (t) => (classify(t)?.group === group ? classify(t)!.kind : ""), 500).filter((p) => p.kind);
   const maxOf = (k: string) => (k === "Förskola" || k === "Livsmedel" || k === "Park" ? 1000 : k === "Skola" || k === "Gym" ? 1500 : group === "transport" ? 800 : 2000);
-  return all.filter((p) => p.distance <= maxOf(p.kind)).slice(0, limit);
+  return walkingDistances(g, all.filter((p) => p.distance <= maxOf(p.kind)).slice(0, limit));
 }
-export const getTransport = (g: Geo) => places(g, "transport");
-export const getHealthcare = (g: Geo) => places(g, "health");
-export const getSchools = (g: Geo) => places(g, "school");
-export const getDaily = (g: Geo) => places(g, "daily");
+export const getTransport = cache(async (g: Geo) => (await getGtfsStops(g)) ?? places(g, "transport"));
+export const getHealthcare = cache((g: Geo) => places(g, "health"));
+export const getSchools = cache(async (g: Geo) => enrichSchools(g, await places(g, "school")));
+export const getDaily = cache((g: Geo) => places(g, "daily"));
 
 /** Poäng 1–5 per kategori utifrån antal träffar – för sammanfattningsraden överst. */
 export async function getScores(g: Geo) {
   const [t, h, s, d] = await Promise.all([getTransport(g), getHealthcare(g), getSchools(g), getDaily(g)]);
   const sc = (n: number, th: number[]) => 1 + th.filter((x) => n >= x).length;
-  const bus = t.filter((p) => p.kind === "Buss").length;
-  const fast = t.filter((p) => p.kind !== "Buss").length;
+  const fast = t.filter((p) => ["Tunnelbana", "Spårvagn", "Pendeltåg/tåg"].includes(p.kind)).length;
+  const bus = t.length - fast;
   return [
     { label: "Kommunikationer", score: Math.min(5, sc(bus + fast * 3, [1, 3, 6, 10])) },
     { label: "Vård", score: sc(h.length, [1, 3, 5, 8]) },
@@ -60,13 +64,10 @@ export type CrimeSummary = { total: number; byType: [string, number][]; latest: 
 
 /** Polisens öppna händelse-API (senaste händelser i kommunen) */
 export async function getCrime(g: Geo): Promise<CrimeSummary> {
-  const city = g.city?.replace(/s? kommun$/i, "") ?? "Stockholm";
-  const r = await fetch(`https://polisen.se/api/events?locationname=${encodeURIComponent(city)}`, {
-    headers: { "User-Agent": "DoldaFel/1.0" }, next: { revalidate: 60 * 60 },
-  });
-  if (!r.ok) throw new Error(`Polisen ${r.status}`);
+  const city = g.city?.replace(/s? kommun$/i, "");
+  if (!city) throw new Error("Municipality missing");
   type Ev = { datetime: string; type: string; summary: string; location: { gps: string } };
-  const events: Ev[] = await r.json();
+  const events = await sourceJSON<Ev[]>(`https://polisen.se/api/events?locationname=${encodeURIComponent(city)}`, { headers: { "User-Agent": "DoldaFel/1.0" } }, 60 * 60);
   const ignore = /sammanfattning|övrigt|trafikkontroll|räddningsinsats/i;
   const relevant = events.filter((e) => !ignore.test(e.type));
   const counts = new Map<string, number>();
@@ -84,33 +85,18 @@ export async function getCrime(g: Geo): Promise<CrimeSummary> {
 
 export type RadonInfo = { level: "Låg" | "Måttlig" | "Förhöjd" | "Osäker"; text: string; basis?: string };
 
-const SGU = "https://api.sgu.se/oppnadata/berggrund50k-250k/ogc/features/v1";
-
-/** Berggrunden vid punkten (SGU öppna data, CC0). Hittar lagret själv; sätt SGU_BEDROCK_COLLECTION för att peka ut det. */
-async function bedrockAt(g: Geo): Promise<string | null> {
-  const cols = await (await fetch(`${SGU}/collections?f=json`, { next: { revalidate: 7 * DAY } })).json();
-  const id: string | undefined = process.env.SGU_BEDROCK_COLLECTION ??
-    cols.collections?.map((c: { id: string }) => c.id).find((i: string) => /berggrund|bergart/.test(i) && !/etikett|linje|struktur|punkt|forkast/.test(i));
-  if (!id) return null;
-  const e = 0.0004;
-  const r = await fetch(`${SGU}/collections/${id}/items?f=json&limit=5&bbox=${g.lon - e},${g.lat - e},${g.lon + e},${g.lat + e}`, { next: { revalidate: 30 * DAY } });
-  if (!r.ok) return null;
-  const feats: { properties?: object }[] = (await r.json()).features ?? [];
-  return feats.length ? feats.map((f) => JSON.stringify(f.properties ?? {})).join(" ").toLowerCase() : null;
-}
-
 /** Indikativ bedömning av markradonpotential. Ersätter inte mätning i bostaden. */
 export async function getRadon(g: Geo, floor?: number): Promise<RadonInfo> {
   const upper = !!floor && floor >= 2;
   let rock: string | null = null;
-  try { rock = await bedrockAt(g); } catch { /* faller tillbaka på generell text */ }
+  try { rock = (await getGeology(g)).bedrock?.toLowerCase() ?? null; } catch {}
   const floorNote = upper ? ` Du bor på våning ${floor}, så markradon påverkar mindre – men byggnadsmaterial (blåbetong, byggt 1929–1975) kan ge radon på alla våningar.` : "";
   if (rock && /alunskiffer|alun/.test(rock))
     return { level: "Förhöjd", basis: "Alunskiffer i berggrunden vid adressen (SGU)", text: "Alunskiffer är uranrik och ger ofta höga markradonhalter. Be om radonmätning." + floorNote };
   if (rock && /granit|pegmatit|syenit/.test(rock))
     return { level: "Måttlig", basis: "Granitisk berggrund vid adressen (SGU)", text: "Uranhalten i granit varierar. Radonrisken beror mycket på jordlagret ovanpå." + floorNote };
   if (rock)
-    return { level: "Låg", basis: "Berggrund utan känd förhöjd uranhalt (SGU)", text: "Berggrunden pekar inte mot förhöjd markradon, men jordlager (grus, sand, morän) kan ändå ge radon." + floorNote };
+    return { level: "Osäker", basis: `Berggrund: ${rock} (SGU)`, text: "Bergartstypen räcker inte för att avgöra radonrisken. Uranhalt, jordlager och byggnadsmaterial behöver undersökas." + floorNote };
   return { level: "Osäker", text: "Vi kunde inte slå upp berggrunden för adressen. Radon går bara att fastställa genom mätning (minst 2 månader, oktober–april)." + floorNote };
 }
 
@@ -125,7 +111,7 @@ type PxVar = { code: string; text: string; values: string[]; valueTexts: string[
 async function scbSeries(table: string, level: "kommun" | "lan", name?: string) {
   if (!name) return null;
   const url = `${SCB}/${table}`;
-  const meta: { variables: PxVar[] } = await (await fetch(url, { next: { revalidate: 7 * DAY } })).json();
+  const meta = await sourceJSON<{ variables: PxVar[] }>(url, {}, 7 * DAY);
   const region = meta.variables.find((v) => /region/i.test(v.code));
   if (!region) return null;
   const idx = region.values.findIndex((c, i) => c.length === (level === "kommun" ? 4 : 2) && norm(region.valueTexts[i]) === norm(name));
@@ -137,15 +123,13 @@ async function scbSeries(table: string, level: "kommun" | "lan", name?: string) 
     const i = Math.max(0, v.valueTexts.findIndex((t) => prefer.test(t)));
     return { code: v.code, selection: { filter: "item", values: [v.values[i]] } };
   });
-  const r = await fetch(url, { method: "POST", body: JSON.stringify({ query: q, response: { format: "json" } }), next: { revalidate: DAY } });
-  if (!r.ok) return null;
-  const j: { columns: { type: string }[]; data: { key: string[]; values: string[] }[] } = await r.json();
+  const j = await sourceJSON<{ columns: { type: string }[]; data: { key: string[]; values: string[] }[] }>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q, response: { format: "json" } }) }, DAY);
   const ti = j.columns.findIndex((c) => c.type === "t");
-  const s = j.data.map((d) => ({ year: d.key[ti], v: Number(d.values[0]) })).filter((x) => Number.isFinite(x.v)).sort((a, b) => a.year.localeCompare(b.year));
+  const s = j.data.filter((row) => /^\d+(?:[.,]\d+)?$/.test(row.values[0])).map((d) => ({ year: d.key[ti], v: Number(d.values[0].replace(",", ".")) })).filter((x) => Number.isFinite(x.v)).sort((a, b) => a.year.localeCompare(b.year));
   if (!s.length) return null;
   const last = s[s.length - 1];
   const pct = (old?: number) => (old ? +(((last.v - old) / old) * 100).toFixed(1) : null);
-  return { year: last.year, avg: last.v, ch1: pct(s[s.length - 2]?.v), ch5: pct(s[0]?.v) };
+  return { year: last.year, avg: last.v, ch1: pct(s.find((row) => Number(row.year) === Number(last.year) - 1)?.v), ch5: pct(s.find((row) => Number(row.year) === Number(last.year) - 5)?.v) };
 }
 
 /** Officiell prisstatistik (SCB). Villor: kommunnivå. Bostadsrätter: länsnivå. Inga påhittade siffror. */

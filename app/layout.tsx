@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Source_Serif_4 } from "next/font/google";
 import Link from "next/link";
 import { SITE } from "@/lib/site";
+import { Icon } from "@/components/Icon";
 import "./globals.css";
 
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--f-display", display: "swap" });
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-export const viewport: Viewport = { themeColor: "#9A2E22", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#203f32", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -24,11 +25,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <a href="#main" className="skip">Hoppa till innehållet</a>
         <header className="site">
-          <Link href="/" className="logo">Dolda Fel</Link>
-          <nav aria-label="Huvudmeny"><Link href="/#sa-fungerar-det">Så fungerar det</Link><Link href="/#fragor">Frågor</Link></nav>
+          <Link href="/" className="logo"><span className="brand-mark"><Icon name="home" size={20} /></span>Dolda Fel<span className="brand-sub">BÄTTRE BOSTADSBESLUT</span></Link>
+          <nav aria-label="Huvudmeny"><Link href="/#funktioner">Vad du får</Link><Link href="/#sa-fungerar-det">Så fungerar det</Link><Link href="/#priser">Priser</Link><Link href="/#fragor">Frågor</Link></nav>
+          <Link href="/#analysera" className="button button-dark nav-cta">Analysera bostad <Icon name="arrow" size={16} /></Link>
         </header>
         <main id="main">{children}</main>
-        <footer className="site">© {new Date().getFullYear()} {SITE.name}. Data från OpenStreetMap, Polisen och SGU.</footer>
+        <footer className="site"><div className="footer-top"><div><Link href="/" className="logo"><span className="brand-mark"><Icon name="home" /></span>Dolda Fel</Link><p>Mer kunskap om nästa hem.<br />Bättre förberedd inför nästa beslut.</p></div><nav aria-label="Sidfot"><Link href="/#analysera">Skapa en rapport</Link><Link href="/#funktioner">Våra datakällor</Link><Link href="/#fragor">Vanliga frågor</Link></nav></div><div className="footer-bottom"><span>© {new Date().getFullYear()} {SITE.name}</span><span>Öppna data. Tydliga källor. Byggt för bostadsköpare i Sverige.</span></div></footer>
       </body>
     </html>
   );

@@ -33,4 +33,4 @@ export function CardError({ title }: { title: string }) {
   );
 }
 
-const slug = (s: string) => "c-" + s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-");
+const slug = (title: string) => "c-" + title.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
