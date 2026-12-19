@@ -18,6 +18,7 @@ Kommandot hämtar verkliga offentliga data till `.data/datasets/`:
 | crime.json | Brå/SCB via Kolada API v3: anmälda brott, våldsbrott och bostadsinbrott per 100 000 invånare |
 | flood-catalog.json | MSB/MCF: katalog över hotkartor 2026 |
 | sgi-catalog.json | SGI: officiell kartkonfiguration och källhänvisningar för skredriskkarteringar (referenssnapshot – läses inte vid begäran) |
+| radon.json | SGU:s öppna data: registrerade radonmätningar i brunnsvatten (Bq/l) med kommun-kod, datum och mätplats (OGC API, pagineras vid behov) |
 | sl-sites.json | SL Transport: officiella hållplatsgrupper i Stockholms län, utan API-nyckel |
 
 Varje fil innehåller `source`, `downloadedAt` och `data`. Ett misslyckat hämtförsök ersätter inte tidigare filer. Kör exempelvis `npm run data:sync -- population income` för att uppdatera en delmängd. Kommandot ger exitkod 1 om någon vald källa misslyckas.

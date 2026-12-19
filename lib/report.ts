@@ -6,6 +6,7 @@ import { getCrimeStatistics } from "./crime-stats";
 import { getSchoolRegistry } from "./schools";
 import { getFlood, getGeology, getLandslide } from "./environment";
 import { getSLDepartures } from "./sl";
+import { getRadonMeasurements } from "./radon";
 
 async function section<T>(source: string, job: () => Promise<T>) {
   try { return { status: "ok" as const, source, data: await job() }; }
@@ -17,7 +18,7 @@ export async function buildReport(query: string) {
   const geo = await geocode(address);
   if (!geo) return null;
   const slJob = section("SL Transport, Stockholms län", () => getSLDepartures(geo));
-  const [transport, healthcare, schools, daily, demographics, crimeStatistics, policeEvents, prices, radon, geology, flood, landslide, schoolRegistry] = await Promise.all([
+  const [transport, healthcare, schools, daily, demographics, crimeStatistics, policeEvents, prices, radon, geology, flood, landslide, schoolRegistry, radonMeasurements] = await Promise.all([
     section("GTFS Sweden (importerad fil) / OpenStreetMap", () => getTransport(geo)),
     section("OpenStreetMap", () => getHealthcare(geo)),
     section("OpenStreetMap + Skolverket", () => getSchools(geo)),
@@ -31,8 +32,9 @@ export async function buildReport(query: string) {
     section("MSB/MCF", () => getFlood(geo)),
     section("SGI", () => getLandslide(geo)),
     section("Skolverket", () => getSchoolRegistry(geo)),
+    section("SGU, radon i brunnsvatten", () => getRadonMeasurements(geo)),
   ]);
-  return { version: 1, generatedAt: new Date().toISOString(), address: address.label, geo, notes: ["Kommunstatistik beskriver kommunen, inte fastigheten.", "Uppgifter kan vara cachelagrade. Statistikår anges i respektive dataset.", "Avstånd med distanceType=walking följer gångvägnätet; straight anger fågelväg.", "Saknad kartträff betyder inte att en miljörisk saknas.", "GTFS-importen innehåller hållplatser, inte avgångar eller restider.", "Radonbedömning är indikativ och ersätter inte mätning."], sections: { slDepartures: await slJob, transport, healthcare, schools, daily, demographics, crimeStatistics, policeEvents, prices, radon, geology, flood, landslide, schoolRegistry } };
+  return { version: 1, generatedAt: new Date().toISOString(), address: address.label, geo, notes: ["Kommunstatistik beskriver kommunen, inte fastigheten.", "Uppgifter kan vara cachelagrade. Statistikår anges i respektive dataset.", "Avstånd med distanceType=walking följer gångvägnätet; straight anger fågelväg.", "Saknad kartträff betyder inte att en miljörisk saknas.", "GTFS-importen innehåller hållplatser, inte avgångar eller restider.", "Radonbedömning är indikativ och ersätter inte mätning."], sections: { slDepartures: await slJob, transport, healthcare, schools, daily, demographics, crimeStatistics, policeEvents, prices, radon, geology, flood, landslide, schoolRegistry, radonMeasurements } };
 }
 
 export function reportCSV(report: NonNullable<Awaited<ReturnType<typeof buildReport>>>) {

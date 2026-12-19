@@ -80,6 +80,50 @@ const jobs = {
     const url = "https://gis.sgi.se/hajk-api/v2/config/skredriskkarteringar";
     await save("sgi-catalog", url, await json(url));
   },
+  radon: async () => {
+    const root = "https://api.sgu.se/oppnadata/grundvattenkvalitet-analysresultat-provplatser-v2/ogc/features/v1/collections";
+    const analyses = [];
+    let url = `${root}/analysresultat/items?f=json&limit=500&filter=${encodeURIComponent("parameternamn='Radon'")}`;
+    while (url) {
+      const page = await json(url);
+      analyses.push(...(page.features ?? []));
+      url = page.links?.find((link) => link.rel === "next")?.href ?? null;
+    }
+    if (!analyses.length) throw new Error("Empty SGU radon dataset");
+    const uuids = [...new Set(analyses.map((feature) => feature.properties.provplatsuuid).filter(Boolean))];
+    const positions = new Map();
+    for (let start = 0; start < uuids.length; start += 50) {
+      const filter = `provplatsuuid IN (${uuids.slice(start, start + 50).map((uuid) => `'${uuid}'`).join(",")})`;
+      let siteUrl = `${root}/provplatser/items?f=json&limit=200&filter=${encodeURIComponent(filter)}`;
+      while (siteUrl) {
+        const page = await json(siteUrl);
+        for (const feature of page.features ?? []) {
+          const coordinates = feature.geometry?.coordinates;
+          if (Array.isArray(coordinates) && coordinates.length >= 2) positions.set(feature.properties.provplatsuuid, { lat: coordinates[1], lon: coordinates[0] });
+        }
+        siteUrl = page.links?.find((link) => link.rel === "next")?.href ?? null;
+      }
+    }
+    const values = analyses.map((feature) => {
+      const p = feature.properties;
+      const position = positions.get(p.provplatsuuid) ?? null;
+      return {
+        kommunkod: p.kommunkod ?? null,
+        kommun: p.kommun ?? null,
+        lan: p.lan ?? null,
+        varde: typeof p.matvardetal === "number" ? p.matvardetal : null,
+        enhet: p.enhet ?? "Bq.l-1",
+        osakerhet: p.matosakerhet != null ? Number(p.matosakerhet) : null,
+        datum: p.provtagningsdatum ? String(p.provtagningsdatum).slice(0, 10) : null,
+        platsnamn: p.provplatsnamn ?? null,
+        platstyp: p.provplatstyp ?? null,
+        lat: position?.lat ?? null,
+        lon: position?.lon ?? null,
+      };
+    }).filter((row) => row.varde !== null);
+    if (!values.length) throw new Error("No numeric SGU radon values");
+    await save("radon", root, { count: values.length, values });
+  },
 };
 let failed = false;
 for (const [name, job] of Object.entries(jobs)) {

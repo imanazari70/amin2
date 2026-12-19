@@ -6,6 +6,7 @@ import { getCrimeStatistics } from "@/lib/crime-stats";
 import { getSchoolRegistry } from "@/lib/schools";
 import { getFlood, getGeology, getLandslide } from "@/lib/environment";
 import { getSLDepartures } from "@/lib/sl";
+import { getRadonMeasurements } from "@/lib/radon";
 
 const fmt = new Intl.NumberFormat("sv-SE");
 const dist = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
@@ -120,12 +121,22 @@ export function MapCard({ geo }: { geo: Geo }) {
 }
 
 export async function RadonSection({ geo, floor }: { geo: Geo; floor?: number }) {
-  const r = await getRadon(geo, floor);
+  const [r, water] = await Promise.all([getRadon(geo, floor), getRadonMeasurements(geo).catch(() => null)]);
   return (
     <Card title="Radon" note="indikativ" tone={r.level === "Låg" ? "ok" : "warn"}>
       <p className="big">{r.level}</p>
       <p>{r.text}</p>
       {r.basis && <p className="source">Underlag: {r.basis}.</p>}
+      {water && water.stats.count > 0 && (
+        <>
+          <p>Radon i brunnsvatten (SGU): {water.stats.count} mätningar i {water.region.name} – median {fmt.format(water.stats.median!)} Bq/l, spann {fmt.format(water.stats.min!)}–{fmt.format(water.stats.max!)} Bq/l{water.stats.latest?.datum ? `, senaste prov ${water.stats.latest.datum}` : ""}.</p>
+          {water.nearest && <p>Närmaste registrerade mätplats: {water.nearest.platsnamn ?? "udpilserad punkt"} – {fmt.format(water.nearest.varde)} Bq/l{water.nearest.datum ? ` (${water.nearest.datum})` : ""}, {dist(water.nearest.distance)} fågelväg.</p>}
+          <p className="source">Källa: SGU:s öppna data – radon i brunnsvatten (Bq/l). Relevant främst om fastigheten har egen brunn. Mätningar i vatten säger något om markens radonpotential men ersätter inte mätning av radon i bostadsluft (Bq/m³).</p>
+        </>
+      )}
+      {water && water.stats.count === 0 && (
+        <p className="source">Inga registrerade SGU-mätningar av radon i brunnsvatten i kommunen. Avsaknad av mätningar betyder inte att radon saknas.</p>
+      )}
       <p className="source">Gränsvärde: 200 Bq/m³ (Strålsäkerhetsmyndigheten). Bara mätning i bostaden ger ett säkert svar.</p>
     </Card>
   );
