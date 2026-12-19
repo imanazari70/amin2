@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Geo } from "../lib/geo";
-import { indexRadon, nearestMeasurement, radonStats, type RadonMeasurement } from "../lib/radon";
+import { bedrockLevel, indexRadon, nearestMeasurement, overallLevel, radonStats, RADON_LEVEL_META, scalePosition, waterLevel, type RadonMeasurement } from "../lib/radon";
 
 const row = (overrides: Partial<RadonMeasurement> = {}): RadonMeasurement => ({
   kommunkod: "0180", kommun: "STOCKHOLM", lan: "STOCKHOLMS LÄN", varde: 50, enhet: "Bq.l-1",
@@ -52,5 +52,69 @@ describe("nearestMeasurement", () => {
   it("returnerar null när inget ligger inom radien eller koordinater saknas", () => {
     expect(nearestMeasurement(geo, [row({ lat: 60.43, lon: 15.43 })])).toBeNull();
     expect(nearestMeasurement(geo, [row()])).toBeNull();
+  });
+});
+
+describe("waterLevel", () => {
+  it("grönt vid och under screeningsnivån 100 Bq/l", () => {
+    expect(waterLevel(0)).toBe("green");
+    expect(waterLevel(99.9)).toBe("green");
+    expect(waterLevel(100)).toBe("green");
+  });
+
+  it("gult över 100 upp till riktvärdet 1 000 Bq/l", () => {
+    expect(waterLevel(100.1)).toBe("yellow");
+    expect(waterLevel(168)).toBe("yellow");
+    expect(waterLevel(1000)).toBe("yellow");
+  });
+
+  it("rött över riktvärdet 1 000 Bq/l", () => {
+    expect(waterLevel(1000.1)).toBe("red");
+    expect(waterLevel(5000)).toBe("red");
+  });
+
+  it("unknown utan mätvärden", () => {
+    expect(waterLevel(null)).toBe("unknown");
+  });
+});
+
+describe("bedrockLevel", () => {
+  it("mappar berggrundens indikativa nivåer", () => {
+    expect(bedrockLevel("Förhöjd")).toBe("red");
+    expect(bedrockLevel("Måttlig")).toBe("yellow");
+    expect(bedrockLevel("Osäker")).toBe("unknown");
+    expect(bedrockLevel("Något annat")).toBe("unknown");
+  });
+});
+
+describe("overallLevel", () => {
+  it("tar den värsta komponenten", () => {
+    expect(overallLevel(["green", "yellow"])).toBe("yellow");
+    expect(overallLevel(["green", "red"])).toBe("red");
+    expect(overallLevel(["yellow", "unknown"])).toBe("yellow");
+    expect(overallLevel(["green", "unknown"])).toBe("green");
+    expect(overallLevel(["unknown", "unknown"])).toBe("unknown");
+  });
+});
+
+describe("scalePosition", () => {
+  it("placerar markörer på den brutna skalan", () => {
+    expect(scalePosition(0)).toBe(0);
+    expect(scalePosition(100)).toBeCloseTo(45);
+    expect(scalePosition(1000)).toBeCloseTo(80);
+    expect(scalePosition(2000)).toBeCloseTo(100);
+    expect(scalePosition(99999)).toBe(100);
+    const mid = scalePosition(550);
+    expect(mid).toBeGreaterThan(45);
+    expect(mid).toBeLessThan(80);
+  });
+});
+
+describe("RADON_LEVEL_META", () => {
+  it("har etikett och not för varje nivå", () => {
+    for (const key of ["green", "yellow", "red", "unknown"] as const) {
+      expect(RADON_LEVEL_META[key].label).toBeTruthy();
+      expect(RADON_LEVEL_META[key].note).toBeTruthy();
+    }
   });
 });

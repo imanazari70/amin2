@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 export function Card({ title, note, tone = "neutral", children, wide }: {
-  title: string; note?: string; tone?: "neutral" | "ok" | "warn"; children: ReactNode; wide?: boolean;
+  title: string; note?: string; tone?: "neutral" | "ok" | "warn" | "danger"; children: ReactNode; wide?: boolean;
 }) {
   return (
     <section className={`card card--${tone}${wide ? " card--wide" : ""}`} aria-labelledby={slug(title)}>

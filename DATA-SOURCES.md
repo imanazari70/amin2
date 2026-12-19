@@ -80,3 +80,18 @@ Nominatim och den publika routningstjänsten anropas seriellt med minst cirka en
 Officiella ingångar: [SCB API](https://www.scb.se/vara-tjanster/oppna-data/api-for-statistikdatabasen/), [Skolverket](https://www.skolverket.se/om-skolverket/oppna-data/api-for-skolenhetsregistret), [Kolada API](https://api.kolada.se/v3), [SGI](https://gis.sgi.se/skredriskkarteringar/), [översvämningsportalen](https://gisapp.msb.se/Apps/oversvamningsportal/), [SGU öppna data](https://www.sgu.se/produkter-och-tjanster/oppna-data/), [FOSSGIS användningsvillkor](https://www.fossgis.de/arbeitsgruppen/osm-server/nutzungsbedingungen/).
 
 Verifiera kod med `npm run typecheck` och `npm run build`. `npm run probe -- "adress, kommun"` kontrollerar externa källor; `node scripts/inspect-source.mjs URL` visar ett begränsat utdrag från ett API-svar.
+
+
+## Nivågränser för radon i brunnsvatten
+
+Färgkodningen (grön/gul/röd) i rapporten väger samman SGU:mätvärdena med
+berggrunden; den värsta komponenten styr:
+
+- **100 Bq/l** – EU-direktiv 2013/51/Euratom: parametervärde (screeningnivå) för
+  radon i vatten. LIVSFS 2022:12 sätter samma gräns för kommunalt dricksvatten.
+  SGU klassar >100 Bq/l som "tjänligt med anmärkning".
+- **1 000 Bq/l** – Livsmedelsverkets riktvärde för enskilda brunnar; värden över
+  räknas som otjänliga (hälsobaserat, se L 2019 nr 10).
+
+Berggrunden (alunskiffer → förhöjd, granitoid → måttlig) är indikativ och
+ersätter inte mätning av radon i bostadsluft, där gäller 200 Bq/m³ (SSM).

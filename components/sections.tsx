@@ -6,7 +6,7 @@ import { getCrimeStatistics } from "@/lib/crime-stats";
 import { getSchoolRegistry } from "@/lib/schools";
 import { getFlood, getGeology, getLandslide } from "@/lib/environment";
 import { getSLDepartures } from "@/lib/sl";
-import { getRadonMeasurements } from "@/lib/radon";
+import { bedrockLevel, getRadonMeasurements, overallLevel, RADON_LEVEL_META, scalePosition, waterLevel } from "@/lib/radon";
 
 const fmt = new Intl.NumberFormat("sv-SE");
 const dist = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`);
@@ -122,25 +122,43 @@ export function MapCard({ geo }: { geo: Geo }) {
 
 export async function RadonSection({ geo, floor }: { geo: Geo; floor?: number }) {
   const [r, water] = await Promise.all([getRadon(geo, floor), getRadonMeasurements(geo).catch(() => null)]);
+  const overall = overallLevel([bedrockLevel(r.level), waterLevel(water?.stats.max ?? null)]);
+  const meta = RADON_LEVEL_META[overall];
+  const tone = overall === "green" ? "ok" : overall === "red" ? "danger" : overall === "yellow" ? "warn" : "neutral";
   return (
-    <Card title="Radon" note="indikativ" tone={r.level === "Låg" ? "ok" : "warn"}>
-      <p className="big">{r.level}</p>
+    <Card title="Radon" note="indikativ" tone={tone}>
+      <div className={`radon-status radon--${overall}`} role="status" aria-label={`Radonnivå: ${meta.label}. ${meta.note}`}>
+        <span className="radon-dot" aria-hidden="true" />
+        <span>
+          <span className="radon-label">{meta.label}</span>
+          <span className="radon-note">{meta.note}</span>
+        </span>
+      </div>
       <p>{r.text}</p>
-      {r.basis && <p className="source">Underlag: {r.basis}.</p>}
-      {water && water.stats.count > 0 && (
+      {r.basis && <p className="source">Berggrund (indikativt): {r.basis}.</p>}
+      {water && water.stats.count > 0 ? (
         <>
-          <p>Radon i brunnsvatten (SGU): {water.stats.count} mätningar i {water.region.name} – median {fmt.format(water.stats.median!)} Bq/l, spann {fmt.format(water.stats.min!)}–{fmt.format(water.stats.max!)} Bq/l{water.stats.latest?.datum ? `, senaste prov ${water.stats.latest.datum}` : ""}.</p>
-          {water.nearest && <p>Närmaste registrerade mätplats: {water.nearest.platsnamn ?? "udpilserad punkt"} – {fmt.format(water.nearest.varde)} Bq/l{water.nearest.datum ? ` (${water.nearest.datum})` : ""}, {dist(water.nearest.distance)} fågelväg.</p>}
-          <p className="source">Källa: SGU:s öppna data – radon i brunnsvatten (Bq/l). Relevant främst om fastigheten har egen brunn. Mätningar i vatten säger något om markens radonpotential men ersätter inte mätning av radon i bostadsluft (Bq/m³).</p>
+          <div className="radon-track" role="img" aria-label={`Skala 0 till över 2 000 Bq per liter. Median ${water.stats.median} Bq per liter, högsta ${water.stats.max} Bq per liter.`}>
+            <span className="radon-zone--green" />
+            <span className="radon-zone--yellow" />
+            <span className="radon-zone--red" />
+            <span className="radon-tick" style={{ left: "45%" }} />
+            <span className="radon-tick" style={{ left: "80%" }} />
+            <span className="radon-marker radon-marker--median" style={{ left: `${scalePosition(water.stats.median!)}%` }} />
+            <span className="radon-marker radon-marker--max" style={{ left: `${scalePosition(water.stats.max!)}%` }} />
+          </div>
+          <div className="radon-scale-ticks" aria-hidden="true"><span>0</span><span>100</span><span>1 000</span><span>2 000+ Bq/l</span></div>
+          <p className="source">SGU, radon i brunnsvatten: {water.stats.count} mätningar i {water.region.name} – ● median {fmt.format(water.stats.median!)} Bq/l, ◆ högsta {fmt.format(water.stats.max!)} Bq/l{water.stats.latest?.datum ? `, senaste prov ${water.stats.latest.datum}` : ""}. Skalan är bruten: intervallet 100–1 000 Bq/l är komprimerat.</p>
+          {water.nearest && <p className="source">Närmaste registrerade mätplats: {water.nearest.platsnamn ?? "udpilserad punkt"} – {fmt.format(water.nearest.varde)} Bq/l{water.nearest.datum ? ` (${water.nearest.datum})` : ""}, {dist(water.nearest.distance)} fågelväg.</p>}
         </>
+      ) : (
+        <p className="source">{water ? `Inga registrerade SGU-mätningar av radon i brunnsvatten i ${water.region.name}. Avsaknad av mätningar betyder inte att radon saknas.` : "Kommunen kunde inte fastställas – SGU:s brunnsvattenmätningar kunde inte hämtas."}</p>
       )}
-      {water && water.stats.count === 0 && (
-        <p className="source">Inga registrerade SGU-mätningar av radon i brunnsvatten i kommunen. Avsaknad av mätningar betyder inte att radon saknas.</p>
-      )}
-      <p className="source">Gränsvärde: 200 Bq/m³ (Strålsäkerhetsmyndigheten). Bara mätning i bostaden ger ett säkert svar.</p>
+      <p className="source">Nivågränser (vatten): 100 Bq/l – EU-direktiv 2013/51/Euratom och LIVSFS 2022:12; 1 000 Bq/l – Livsmedelsverkets riktvärde för enskild brunn. Mätning i brunnsvatten ersätter inte mätning av radon i bostadsluft, där gäller 200 Bq/m³ (SSM). Bara mätning i bostaden ger ett säkert svar.</p>
     </Card>
   );
 }
+
 
 const pct = (v: number | null) => v == null ? "–" : `${v > 0 ? "+" : ""}${String(v).replace(".", ",")} %`;
 const cls = (v: number | null) => v == null ? "" : v >= 0 ? "pos" : "neg";

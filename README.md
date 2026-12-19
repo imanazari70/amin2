@@ -24,7 +24,7 @@ npm run dev   # http://localhost:3000
 | Kollektivtrafik, vård | OpenStreetMap (Overpass) | Riktig data |
 | Polisens händelser | polisen.se/api/events | Riktig data (kommunnivå) |
 | Radon och berggrund | SGU geologiska ytor | Indikativ bedömning, inte radonmätning |
-| Radon i brunnsvatten | SGU:s öppna data (OGC API) | Riktiga mätvärden (Bq/l) för adressens kommun + närmaste mätplats |
+| Radon i brunnsvatten | SGU:s öppna data (OGC API) | Färgkodad nivå (grön/gul/röd) + riktiga mätvärden (Bq/l) för adressens kommun |
 | Priser | SCB | Kommun/län, officiell statistik |
 | Befolkning, ålder, inkomst | SCB | Kommunstatistik, lokal fil eller API |
 | Anmälda brott | Brå/SCB via Kolada v3 | Årsstatistik per 100 000 invånare |

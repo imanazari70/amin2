@@ -150,6 +150,29 @@ footer.site { padding-block: 3rem 1.6rem; margin-top: 3rem; }
 .card--wide { grid-column: 1 / -1; }
 .card--ok { border-top: 3px solid #8ba775; }
 .card--warn { border-top: 3px solid #c5a265; }
+.card--danger { border-top: 3px solid #c05a3e; }
+/* Radon: nivåindikator (färg + etikett + form, aldrig färg aleda) */
+.radon-status { display: flex; align-items: flex-start; gap: .8rem; padding: 1rem 1.1rem; border-radius: 12px; border: 1px solid; margin-bottom: 1rem; }
+.radon-dot { width: .9rem; height: .9rem; border-radius: 50%; margin-top: .3rem; flex: 0 0 auto; }
+.radon-label { display: block; font-size: 1.25rem; font-weight: 650; letter-spacing: -.03em; }
+.radon-note { display: block; font-size: .78rem; margin-top: .15rem; opacity: .9; }
+.radon--green { background: #eef3e6; border-color: #c3d4b2; color: #3c5a2a; }
+.radon--green .radon-dot { background: #6a8f4f; }
+.radon--yellow { background: #faf3df; border-color: #e3cf9a; color: #7a5c14; }
+.radon--yellow .radon-dot { background: #c5a265; }
+.radon--red { background: #f9ebe7; border-color: #e5b8ac; color: #96351f; }
+.radon--red .radon-dot { background: #c05a3e; }
+.radon--unknown { background: #f2f4ee; border-color: var(--line); color: #5c6657; }
+.radon--unknown .radon-dot { background: #9aa392; }
+.radon-track { position: relative; display: flex; height: .7rem; border-radius: 999px; overflow: hidden; margin-top: .4rem; }
+.radon-zone--green { width: 45%; background: #b9cfa4; }
+.radon-zone--yellow { width: 35%; background: #e8d49b; }
+.radon-zone--red { width: 20%; background: #e0a08c; }
+.radon-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, .9); }
+.radon-marker { position: absolute; top: 50%; width: .8rem; height: .8rem; border: 2px solid #fff; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px rgba(0, 0, 0, .3); }
+.radon-marker--median { background: #2f3b2c; border-radius: 50%; }
+.radon-marker--max { background: #b0402a; border-radius: 2px; transform: translate(-50%, -50%) rotate(45deg); }
+.radon-scale-ticks { display: flex; justify-content: space-between; font-size: .6rem; color: var(--slate); margin-top: .3rem; font-variant-numeric: tabular-nums; }
 .card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: .7rem; padding-bottom: 1rem; margin-bottom: 1rem; border-bottom: 1px solid #ecf0e8; }
 .card h2 { font-size: 1.05rem; letter-spacing: -.025em; margin: 0; }
 .card h3 { font-size: .9rem; }

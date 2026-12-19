@@ -64,6 +64,53 @@ function indexFor(saved: Snapshot<RadonDataset> | null) {
 }
 
 /**
+ * Nivågränser för radon i brunnsvatten (Bq/l):
+ * - 100 Bq/l: EU:s parametervärde (direktiv 2013/51/Euratom) och LIVSFS 2022:12
+ *   för kommunalt dricksvatten; SGU klassar ">100 Bq/l" som tjänligt med anmärkning.
+ * - 1 000 Bq/l: Livsmedelsverkets riktvärde för enskilda brunnar (otjänligt,
+ *   hälsobaserat; se L 2019 nr 10).
+ */
+export const RADON_WATER_SCREENING = 100;
+export const RADON_WATER_GUIDE = 1000;
+
+export type RadonLevelKey = "green" | "yellow" | "red" | "unknown";
+
+export function waterLevel(maxBqPerL: number | null): RadonLevelKey {
+  if (maxBqPerL == null) return "unknown";
+  if (maxBqPerL <= RADON_WATER_SCREENING) return "green";
+  if (maxBqPerL <= RADON_WATER_GUIDE) return "yellow";
+  return "red";
+}
+
+export function bedrockLevel(level: string): RadonLevelKey {
+  if (level === "Förhöjd") return "red";
+  if (level === "Måttlig") return "yellow";
+  return "unknown";
+}
+
+export function overallLevel(components: RadonLevelKey[]): RadonLevelKey {
+  if (components.includes("red")) return "red";
+  if (components.includes("yellow")) return "yellow";
+  if (components.includes("green")) return "green";
+  return "unknown";
+}
+
+/** Position (0–100 %) på bruten skala: 0–100 Bq/l → 0–45 %, 100–1 000 → 45–80 %, 1 000–2 000+ → 80–100 %. */
+export function scalePosition(value: number): number {
+  if (value <= 0) return 0;
+  if (value <= RADON_WATER_SCREENING) return (value / RADON_WATER_SCREENING) * 45;
+  if (value <= RADON_WATER_GUIDE) return 45 + ((value - RADON_WATER_SCREENING) / (RADON_WATER_GUIDE - RADON_WATER_SCREENING)) * 35;
+  return Math.min(100, 80 + ((value - RADON_WATER_GUIDE) / RADON_WATER_GUIDE) * 20);
+}
+
+export const RADON_LEVEL_META: Record<RadonLevelKey, { label: string; note: string }> = {
+  green: { label: "Låg nivå", note: "Registrerade mätningar och berggrund talar för låg radonnivå." },
+  yellow: { label: "Måttlig nivå", note: "Minst ett värde eller indikation talar för förhöjd nivå – överväg radonmätning i bostaden." },
+  red: { label: "Förhöjd nivå", note: "Höga värden eller känd radonpotential i berggrunden – radonmätning i bostaden rekommenderas starkt." },
+  unknown: { label: "Osäker nivå", note: "Saknar tillräckliga mätningar eller berggrundsdata för en bedömning." },
+};
+
+/**
  * Radon i brunnsvatten (Bq/l) ur SGU:s öppna data för adressens kommun,
  * med närmaste registrerade mätplats. Ersätter inte radonmätning i bostaden.
  */
