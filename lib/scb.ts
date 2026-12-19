@@ -27,10 +27,35 @@ async function dataset(name: string, table: string, code: string, select: (varia
   if (saved && Date.now() - Date.parse(saved.downloadedAt) < 35 * 86400 * 1000) return saved.data;
   const url = `${SCB_BASE}/${table}`;
   const metadata = await sourceJSON<PxMetadata>(url, {}, 7 * 86400);
-  const query = metadata.variables.map((variable) => ({ code: variable.code, selection: { filter: "item", values: variable.code === "Region" ? [code] : select(variable) } }));
+  const query = metadata.variables.map((variable) => ({ code: variable.code, selection: { filter: "item", values: variable.code === "Region" ? [code] : select(variable).filter((value): value is string => Boolean(value)) } }));
   const result = await sourceJSON<PxResult>(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query, response: { format: "json" } }) }, 7 * 86400);
   if (!Array.isArray(result.data)) throw new Error("Invalid SCB response");
   return { metadata, result };
+}
+
+/**
+ * Radrader indexerade per kommun-kod så att en adressfråga bara läser sin
+ * egen kommuns rader i stället för hela landets dataset. Indexet byggs en
+ * gång per resultatobjekt (WeakMap) och släpps när datasetet laddas om.
+ */
+export type PxRow = { key: string[]; values: string[] };
+export function indexResultRows(result: PxResult): Map<string, PxRow[]> {
+  const index = new Map<string, PxRow[]>();
+  const regionColumn = result.columns.findIndex((column) => column.code === "Region");
+  if (regionColumn < 0) return index;
+  for (const row of result.data) {
+    const region = row.key[regionColumn];
+    const list = index.get(region);
+    if (list) list.push(row);
+    else index.set(region, [row]);
+  }
+  return index;
+}
+const rowIndexes = new WeakMap<PxResult, Map<string, PxRow[]>>();
+export function rowsForRegion(result: PxResult, code: string): PxRow[] {
+  let index = rowIndexes.get(result);
+  if (!index) { index = indexResultRows(result); rowIndexes.set(result, index); }
+  return index.get(code) ?? [];
 }
 
 export const getDemographics = cache(async (geo: Geo) => {
@@ -52,10 +77,9 @@ export const getDemographics = cache(async (geo: Geo) => {
   const ages = [{ label: "0–19 år", count: 0 }, { label: "20–64 år", count: 0 }, { label: "65+ år", count: 0 }];
   if (population.status === "fulfilled") {
     const result = population.value.result;
-    const regionIndex = result.columns.findIndex((column) => column.code === "Region");
     const ageIndex = result.columns.findIndex((column) => column.code === "Alder");
     const yearIndex = result.columns.findIndex((column) => column.code === "Tid");
-    for (const row of result.data.filter((entry) => entry.key[regionIndex] === region.code)) {
+    for (const row of rowsForRegion(result, region.code)) {
       const count = pxNumber(row.values[0]);
       if (count === null) continue;
       populationYear = row.key[yearIndex];
@@ -71,10 +95,9 @@ export const getDemographics = cache(async (geo: Geo) => {
   let incomeYear: string | null = null;
   if (income.status === "fulfilled") {
     const result = income.value.result;
-    const regionIndex = result.columns.findIndex((column) => column.code === "Region");
     const contentIndex = result.columns.findIndex((column) => column.code === "ContentsCode");
     const yearIndex = result.columns.findIndex((column) => column.code === "Tid");
-    for (const row of result.data.filter((entry) => entry.key[regionIndex] === region.code)) {
+    for (const row of rowsForRegion(result, region.code)) {
       const value = pxNumber(row.values[0]);
       incomeYear = row.key[yearIndex];
       if (contentIndex >= 0) {

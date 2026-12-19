@@ -14,15 +14,17 @@ Kommandot hämtar verkliga offentliga data till `.data/datasets/`:
 | --- | --- |
 | population.json | SCB: senaste publicerade befolkning och åldersklasser för alla kommuner |
 | income.json | SCB: median/medel för sammanräknad förvärvsinkomst, 20+ år, hela året i Sverige |
-| schools.json | Skolverket API v2: aktiva skolenheters namn och koder i Sverige |
+| schools.json | Skolverket API v2: aktiva skolenheters namn och koder i Sverige (referenssnapshot – läses inte vid begäran; kommunlistan hämtas från API:et) |
 | crime.json | Brå/SCB via Kolada API v3: anmälda brott, våldsbrott och bostadsinbrott per 100 000 invånare |
 | flood-catalog.json | MSB/MCF: katalog över hotkartor 2026 |
-| sgi-catalog.json | SGI: officiell kartkonfiguration och källhänvisningar för skredriskkarteringar |
+| sgi-catalog.json | SGI: officiell kartkonfiguration och källhänvisningar för skredriskkarteringar (referenssnapshot – läses inte vid begäran) |
 | sl-sites.json | SL Transport: officiella hållplatsgrupper i Stockholms län, utan API-nyckel |
 
 Varje fil innehåller `source`, `downloadedAt` och `data`. Ett misslyckat hämtförsök ersätter inte tidigare filer. Kör exempelvis `npm run data:sync -- population income` för att uppdatera en delmängd. Kommandot ger exitkod 1 om någon vald källa misslyckas.
 
 Rapporten läser först nedladdad kommunstatistik. Filer för befolkning, inkomst och brott används i upp till 35 dagar, därefter anropas API:erna. Kör synkronisering veckovis. Årtal visas alltid: senaste publicering är ofta från ett tidigare statistikår.
+
+**Prestanda (RAM):** Datafilerna läses in och hålls i RAM; en stat() per anrop (~mikrosekunder) upptäcker om filen uppdaterats av `npm run data:sync` och parsas då om. Slutförda API-svar cachas även i RAM (totalt max 64 MB, äldsta poster raderas först) utöver filcachen, så upprepade frågor om samma adress besvaras utan ny diskläsning eller nätverksanrop. Statistiska dataset indexeras per kommun-kod (brotts- och befolkningsrader) och GTFS- och SL-hållplatser begränsas med en lat/lon-ruta innan avstånd beräknas, så en adressfråga bara berör sin egen kommuns data – inte hela landets.
 
 Adressuppslag, skoluppgifter, OSM, gångvägar, priser och kartträffar hämtas vid behov och sparas i `.data/cache/`. Identiska samtidiga anrop delas. Färska svar återanvänds utan nya nätverksanrop; vid källfel kan ett tidigare svar användas högst sju dagar efter sin cachelivslängd. Skolornas kommunspecifika lista och detaljer hämtas från Skolverket; den nationella namnfilen innehåller inte koordinater eller kommunindelning.
 

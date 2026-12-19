@@ -4,6 +4,7 @@ import { sourceJSON } from "./source";
 import { enrichSchools } from "./schools";
 import { getGtfsStops } from "./gtfs";
 import { getGeology } from "./environment";
+import { normalizeRegion, SCB_BASE } from "./scb";
 
 const DAY = 60 * 60 * 24;
 type Tags = Record<string, string>;
@@ -102,8 +103,8 @@ export async function getRadon(g: Geo, floor?: number): Promise<RadonInfo> {
 
 export type PriceRow = { label: string; year: string; avgTkr: number; ch1: number | null; ch5: number | null };
 
-const SCB = "https://api.scb.se/OV0104/v1/doris/sv/ssd/BO/BO0501";
-const norm = (s: string) => s.toLowerCase().replace(/^\d+\s*/, "").replace(/\s+(kommun|län)$/, "").replace(/s$/, "").trim();
+const SCB = `${SCB_BASE}/BO/BO0501`;
+const norm = normalizeRegion;
 
 type PxVar = { code: string; text: string; values: string[]; valueTexts: string[] };
 
